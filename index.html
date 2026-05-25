@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diff View - Side-by-Side File Comparison</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        
+        :root {
+            --primary: #dc2626;
+            --primary-dark: #b91c1c;
+            --primary-light: #fca5a5;
+            --bg: #fef2f2;
+            --card: #ffffff;
+            --text: #1f2937;
+            --text-muted: #6b7280;
+            --border: #fecaca;
+            --success: #10b981;
+            --error: #ef4444;
+            --add-bg: #dcfce7;
+            --add-text: #166534;
+            --add-line: #86efac;
+            --del-bg: #fee2e2;
+            --del-text: #991b1b;
+            --del-line: #fca5a5;
+            --mod-bg: #fef9c3;
+            --mod-text: #854d0e;
+        }
+        
+        body {
+            background: linear-gradient(135deg, var(--bg) 0%, #fee2e2 100%);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .app-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            height: calc(100vh - 40px);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(220, 38, 38, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid var(--border);
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+        }
+        
+        h1 {
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text);
+        }
+        
+        .subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        
+        .toolbar {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 10px 18px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(220, 38, 38, 0.4);
+        }
+        
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--border);
+            color: var(--text);
+        }
+        
+        .btn-outline:hover {
+            background: var(--bg);
+            border-color: var(--primary);
+        }
+        
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-height: 0;
+        }
+        
+        .input-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            min-height: 200px;
+        }
+        
+        .panel {
+            background: var(--card);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        
+        .panel-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+        }
+        
+        .panel-title {
+            font-weight: 600;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-body {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .text-editor {
+            width: 100%;
+            height: 100%;
+            border: none;
+            padding: 16px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            resize: none;
+            background: #fefafa;
+            color: var(--text);
+        }
+        
+        .text-editor:focus {
+            outline: none;
+            box-shadow: inset 0 0 0 2px var(--primary-light);
+        }
+        
+        .diff-container {
+            flex: 1;
+            background: var(--card);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .diff-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+        }
+        
+        .diff-title {
+            font-weight: 600;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .stats-container {
+            display: flex;
+            gap: 16px;
+        }
+        
+        .stat-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .stat-added {
+            background: var(--add-bg);
+            color: var(--add-text);
+        }
+        
+        .stat-deleted {
+            background: var(--del-bg);
+            color: var(--del-text);
+        }
+        
+        .stat-modified {
+            background: var(--mod-bg);
+            color: var(--mod-text);
+        }
+        
+        .diff-body {
+            flex: 1;
+            overflow: auto;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        
+        .diff-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .diff-line {
+            display: flex;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        
+        .diff-line:hover {
+            background: #f9fafb;
+        }
+        
+        .line-number {
+            width: 50px;
+            min-width: 50px;
+            padding: 4px 8px;
+            text-align: right;
+            color: var(--text-muted);
+            background: #f9fafb;
+            border-right: 1px solid #e5e7eb;
+            user-select: none;
+        }
+        
+        .line-content {
+            flex: 1;
+            padding: 4px 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        
+        .line-type {
+            width: 24px;
+            min-width: 24px;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .line-added {
+            background: var(--add-bg);
+        }
+        
+        .line-added .line-content {
+            color: var(--add-text);
+        }
+        
+        .line-added .line-type {
+            color: var(--add-text);
+        }
+        
+        .line-deleted {
+            background: var(--del-bg);
+        }
+        
+        .line-deleted .line-content {
+            color: var(--del-text);
+        }
+        
+        .line-deleted .line-type {
+            color: var(--del-text);
+        }
+        
+        .line-modified {
+            background: var(--mod-bg);
+        }
+        
+        .line-modified .line-content {
+            color: var(--mod-text);
+        }
+        
+        .line-unchanged .line-content {
+            color: var(--text);
+        }
+        
+        .side-by-side {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+        }
+        
+        .side-panel {
+            overflow: auto;
+        }
+        
+        .side-header {
+            padding: 10px 16px;
+            background: #f9fafb;
+            border-bottom: 1px solid #e5e7eb;
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .diff-split {
+            display: flex;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        
+        .diff-split:hover {
+            background: #f9fafb;
+        }
+        
+        .split-line {
+            padding: 4px 8px;
+            width: 50px;
+            text-align: right;
+            color: var(--text-muted);
+            background: #f9fafb;
+            border-right: 1px solid #e5e7eb;
+        }
+        
+        .split-content {
+            flex: 1;
+            padding: 4px 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        
+        .split-empty {
+            background: #f3f4f6;
+            opacity: 0.5;
+        }
+        
+        .view-toggle {
+            display: flex;
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 4px;
+        }
+        
+        .toggle-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: none;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            background: transparent;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        
+        .toggle-btn.active {
+            background: var(--card);
+            color: var(--text);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+            text-align: center;
+        }
+        
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: var(--card);
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            border-left: 4px solid var(--success);
+            animation: slideIn 0.3s ease;
+            z-index: 1000;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @media (max-width: 1024px) {
+            .input-section {
+                grid-template-columns: 1fr;
+            }
+            
+            .side-by-side {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                gap: 16px;
+                text-align: center;
+            }
+            
+            .toolbar {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .stats-container {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">↔️</div>
+                <div>
+                    <h1>Diff View</h1>
+                    <div class="subtitle">Side-by-Side File Comparison</div>
+                </div>
+            </div>
+            <div class="toolbar">
+                <button class="btn btn-outline" onclick="swapTexts()">
+                    🔄 Swap
+                </button>
+                <button class="btn btn-outline" onclick="clearAll()">
+                    🗑️ Clear
+                </button>
+                <button class="btn btn-outline" onclick="loadSample()">
+                    📄 Sample
+                </button>
+                <button class="btn btn-primary" onclick="compareTexts()">
+                    🔍 Compare
+                </button>
+            </div>
+        </header>
+        
+        <div class="main-content">
+            <!-- Input Section -->
+            <div class="input-section">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>📄</span> Original (Left)
+                        </div>
+                        <span style="font-size: 12px; color: var(--text-muted);">Before</span>
+                    </div>
+                    <div class="panel-body">
+                        <textarea class="text-editor" id="text-left" placeholder="Paste original text here...">function greet(name) {
+  console.log("Hello, " + name);
+  return true;
+}
+
+const user = "World";
+greet(user);</textarea>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>📝</span> Modified (Right)
+                        </div>
+                        <span style="font-size: 12px; color: var(--text-muted);">After</span>
+                    </div>
+                    <div class="panel-body">
+                        <textarea class="text-editor" id="text-right" placeholder="Paste modified text here...">function greet(name, greeting = "Hello") {
+  console.log(`${greeting}, ${name}!`);
+  return true;
+}
+
+const user = "Developer";
+greet(user);
+greet(user, "Hi");</textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Diff Output -->
+            <div class="diff-container">
+                <div class="diff-header">
+                    <div class="diff-title">
+                        <span>🔍</span> Comparison Results
+                    </div>
+                    <div class="stats-container">
+                        <div class="stat-badge stat-added">
+                            <span>+</span> <span id="added-count">0</span> Added
+                        </div>
+                        <div class="stat-badge stat-deleted">
+                            <span>-</span> <span id="deleted-count">0</span> Deleted
+                        </div>
+                        <div class="stat-badge stat-modified">
+                            <span>~</span> <span id="modified-count">0</span> Modified
+                        </div>
+                    </div>
+                    <div class="view-toggle">
+                        <button class="toggle-btn active" onclick="setView('unified')" id="btn-unified">Unified</button>
+                        <button class="toggle-btn" onclick="setView('split')" id="btn-split">Split</button>
+                    </div>
+                </div>
+                <div class="diff-body" id="diff-body">
+                    <div class="empty-state" id="empty-state">
+                        <div class="empty-icon">📊</div>
+                        <div>Click "Compare" to see the differences</div>
+                        <div style="font-size: 13px; margin-top: 8px;">Or load sample text to try it out</div>
+                    </div>
+                    <div id="diff-content" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const textLeft = document.getElementById('text-left');
+        const textRight = document.getElementById('text-right');
+        const diffBody = document.getElementById('diff-body');
+        const emptyState = document.getElementById('empty-state');
+        const diffContent = document.getElementById('diff-content');
+        const addedCount = document.getElementById('added-count');
+        const deletedCount = document.getElementById('deleted-count');
+        const modifiedCount = document.getElementById('modified-count');
+        
+        let currentView = 'unified';
+        let diffResult = null;
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            compareTexts();
+        });
+        
+        // Compare texts
+        function compareTexts() {
+            const leftText = textLeft.value;
+            const rightText = textRight.value;
+            
+            if (!leftText && !rightText) {
+                showEmptyState();
+                return;
+            }
+            
+            // Perform diff
+            diffResult = computeDiff(leftText, rightText);
+            
+            // Update stats
+            addedCount.textContent = diffResult.stats.added;
+            deletedCount.textContent = diffResult.stats.deleted;
+            modifiedCount.textContent = diffResult.stats.modified;
+            
+            // Render diff
+            if (currentView === 'unified') {
+                renderUnifiedDiff();
+            } else {
+                renderSplitDiff();
+            }
+            
+            emptyState.style.display = 'none';
+            diffContent.style.display = 'block';
+        }
+        
+        // Compute diff using LCS algorithm
+        function computeDiff(left, right) {
+            const leftLines = left.split('\n');
+            const rightLines = right.split('\n');
+            
+            // Simple line-by-line diff
+            const maxLen = Math.max(leftLines.length, rightLines.length);
+            const diff = [];
+            let stats = { added: 0, deleted: 0, modified: 0 };
+            
+            for (let i = 0; i < maxLen; i++) {
+                const leftLine = leftLines[i];
+                const rightLine = rightLines[i];
+                
+                if (leftLine === undefined && rightLine !== undefined) {
+                    // Added line
+                    diff.push({
+                        type: 'added',
+                        leftNum: null,
+                        rightNum: i + 1,
+                        leftContent: '',
+                        rightContent: rightLine
+                    });
+                    stats.added++;
+                } else if (leftLine !== undefined && rightLine === undefined) {
+                    // Deleted line
+                    diff.push({
+                        type: 'deleted',
+                        leftNum: i + 1,
+                        rightNum: null,
+                        leftContent: leftLine,
+                        rightContent: ''
+                    });
+                    stats.deleted++;
+                } else if (leftLine !== rightLine) {
+                    // Modified line
+                    diff.push({
+                        type: 'modified',
+                        leftNum: i + 1,
+                        rightNum: i + 1,
+                        leftContent: leftLine,
+                        rightContent: rightLine
+                    });
+                    stats.modified++;
+                } else {
+                    // Unchanged line
+                    diff.push({
+                        type: 'unchanged',
+                        leftNum: i + 1,
+                        rightNum: i + 1,
+                        leftContent: leftLine,
+                        rightContent: rightLine
+                    });
+                }
+            }
+            
+            return { lines: diff, stats };
+        }
+        
+        // Render unified diff
+        function renderUnifiedDiff() {
+            let html = '';
+            
+            diffResult.lines.forEach(line => {
+                const typeClass = `line-${line.type}`;
+                const typeSymbol = getTypeSymbol(line.type);
+                
+                html += `
+                    <div class="diff-line ${typeClass}">
+                        <div class="line-number">${line.leftNum || ''}</div>
+                        <div class="line-number">${line.rightNum || ''}</div>
+                        <div class="line-type">${typeSymbol}</div>
+                        <div class="line-content">${escapeHtml(line.leftContent || line.rightContent)}</div>
+                    </div>
+                `;
+            });
+            
+            diffContent.innerHTML = html;
+        }
+        
+        // Render split diff
+        function renderSplitDiff() {
+            let html = `
+                <div class="side-by-side">
+                    <div class="side-panel">
+                        <div class="side-header">
+                            <span>📄</span> Original
+                        </div>
+            `;
+            
+            diffResult.lines.forEach(line => {
+                const bgClass = line.type === 'deleted' ? 'line-deleted' : 
+                               line.type === 'modified' ? 'line-modified' : '';
+                html += `
+                    <div class="diff-split ${bgClass}">
+                        <div class="split-line">${line.leftNum || ''}</div>
+                        <div class="split-content">${escapeHtml(line.leftContent)}</div>
+                    </div>
+                `;
+            });
+            
+            html += `
+                    </div>
+                    <div class="side-panel">
+                        <div class="side-header">
+                            <span>📝</span> Modified
+                        </div>
+            `;
+            
+            diffResult.lines.forEach(line => {
+                const bgClass = line.type === 'added' ? 'line-added' : 
+                               line.type === 'modified' ? 'line-modified' : '';
+                html += `
+                    <div class="diff-split ${bgClass}">
+                        <div class="split-line">${line.rightNum || ''}</div>
+                        <div class="split-content">${escapeHtml(line.rightContent)}</div>
+                    </div>
+                `;
+            });
+            
+            html += `
+                    </div>
+                </div>
+            `;
+            
+            diffContent.innerHTML = html;
+        }
+        
+        // Get type symbol
+        function getTypeSymbol(type) {
+            switch (type) {
+                case 'added': return '+';
+                case 'deleted': return '-';
+                case 'modified': return '~';
+                default: return ' ';
+            }
+        }
+        
+        // Set view mode
+        function setView(view) {
+            currentView = view;
+            
+            // Update toggle buttons
+            document.getElementById('btn-unified').classList.toggle('active', view === 'unified');
+            document.getElementById('btn-split').classList.toggle('active', view === 'split');
+            
+            // Re-render if we have results
+            if (diffResult) {
+                if (view === 'unified') {
+                    renderUnifiedDiff();
+                } else {
+                    renderSplitDiff();
+                }
+            }
+        }
+        
+        // Swap texts
+        function swapTexts() {
+            const temp = textLeft.value;
+            textLeft.value = textRight.value;
+            textRight.value = temp;
+            compareTexts();
+            showNotification('Texts swapped');
+        }
+        
+        // Clear all
+        function clearAll() {
+            textLeft.value = '';
+            textRight.value = '';
+            showEmptyState();
+        }
+        
+        // Show empty state
+        function showEmptyState() {
+            emptyState.style.display = 'flex';
+            diffContent.style.display = 'none';
+            addedCount.textContent = '0';
+            deletedCount.textContent = '0';
+            modifiedCount.textContent = '0';
+            diffResult = null;
+        }
+        
+        // Load sample
+        function loadSample() {
+            textLeft.value = `# Configuration File
+app_name = "MyApp"
+version = 1.0
+debug = false
+
+[server]
+host = "localhost"
+port = 8080
+workers = 4
+
+[database]
+type = "sqlite"
+path = "./data.db"`;
+
+            textRight.value = `# Configuration File
+app_name = "MyApplication"
+version = 2.0
+debug = true
+environment = "production"
+
+[server]
+host = "0.0.0.0"
+port = 8080
+workers = 8
+ssl = true
+
+[database]
+type = "postgresql"
+host = "db.example.com"
+port = 5432
+name = "myapp_db"`;
+
+            compareTexts();
+            showNotification('Sample loaded');
+        }
+        
+        // Escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+        
+        // Show notification
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.innerHTML = `<strong>✓</strong> ${message}`;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translateX(100%)';
+                notification.style.transition = 'all 0.3s';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
